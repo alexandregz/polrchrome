@@ -1,23 +1,33 @@
-document.addEventListener("click", function(e) {
-  if (!e.target.classList.contains("menu-entry")) {
-    return;
-  }
-  if (e.target.classList.contains("pff_gen_priv")) {
-    var query = { active: true, currentWindow: true };
-    chrome.tabs.query(query, function(tabs) {
-      var bgPage = chrome.extension.getBackgroundPage();
-      bgPage.shortenURL(false, tabs[0].url, document.getElementById('pff_custom_ending').value);
+
+document.addEventListener("click", async function(e) {
+  if (e.target.classList.contains("pff_gen_priv") || e.target.classList.contains("pff_gen_pub")) {
+    const isPublic = e.target.classList.contains("pff_gen_pub");
+    const custom = document.getElementById('pff_custom_ending')?.value || undefined;
+
+    // Get active tab (needs "tabs" permission)
+    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    const tab = tabs && tabs[0];
+    const url = tab?.url;
+    const tabId = tab?.id;
+
+    if (!url) {
+      console.warn("[polrchrome] no active tab url available");
       window.close();
+      return;
+    }
+
+    // Ask SW to shorten
+    await chrome.runtime.sendMessage({
+      type: "shorten-from-popup",
+      isPublic,
+      url,
+      custom_ending: custom,
+      tabId
     });
-  } else if (e.target.classList.contains("pff_gen_pub")) {
-    var query = { active: true, currentWindow: true };
-    chrome.tabs.query(query, function(tabs) {
-      var bgPage = chrome.extension.getBackgroundPage();
-      bgPage.shortenURL(true, tabs[0].url, document.getElementById('pff_custom_ending').value);
-      window.close();
-    });
+
+    window.close();
   } else if (e.target.classList.contains("pff_settings")) {
-    var openingPage = chrome.runtime.openOptionsPage();
+    chrome.runtime.openOptionsPage();
     window.close();
   }
 });

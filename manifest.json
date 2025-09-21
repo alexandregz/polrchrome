@@ -3,7 +3,7 @@
   "author": "Hans-Ulrich Koeth",
   "name": "polrchrome",
   "description": "Shorten URLs with Polr",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "icons": {
     "32": "icons/icon-32.png"
   },
@@ -19,7 +19,8 @@
     "storage",
     "notifications",
     "clipboardWrite",
-    "scripting"
+    "scripting",
+    "tabs"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -34,7 +35,8 @@
       ],
       "js": [
         "copytoclipboard.js"
-      ]
+      ],
+      "run_at": "document_idle"
     }
   ],
   "options_ui": {

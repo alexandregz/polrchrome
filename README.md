@@ -1,47 +1,42 @@
-# polrchrome — Manifest V3 (v1.0.0)
+# polrchrome
+Chrome extension for Polr URL shortener
 
-Extensión para Chrome/Chromium que acurta ligazóns usando **Polr**. Esta versión foi migrada a **Manifest V3**.
+You can download here: https://chrome.google.com/webstore/detail/polrchrome/knnkfbnafnjodpdfboaapmacapkdcnha
 
-## Novidades da v1.0.0
-- Migración completa de MV2 → MV3.
-- `background` pasa a *service worker* con `fetch` en lugar de `XMLHttpRequest`.
-- Mantéñense os menús contextuais (click dereito sobre ligazóns).
-- Copiado ao portapapeis via `navigator.clipboard` (con *fallback*).
-- Engadido `options_ui` para configurar a URL de Polr e a API key.
-- `host_permissions: "<all_urls>"` para permitir chamadas á túa instancia de Polr.
-- Uso de `chrome.scripting.executeScript` para solicitar o *custom ending* na propia páxina.
+Includes images from https://github.com/cydrobolt/polr licensed under the GPLv2
 
-## Instalación (modo desenvolvedor)
-1. Abre `chrome://extensions`.
-2. Activa **Developer mode** (canto superior dereito).
-3. Preme **Load unpacked** e selecciona o cartafol descomprimido `polrchrome-i.gal_mv3/`.
-   - Alternativa: descomprime o ZIP desta versión e selecciona o cartafol resultante.
+For the Firefox extension please visit: https://github.com/hukoeth/polrff.git
 
-## Configuración
-1. En `chrome://extensions`, preme en **Details** → **Extension options** (ou **Options**).
-2. Cubre:
-   - **Polr URL** (ex.: `https://acurtador.exemplo.tld` sen barra final).
-   - **API key** válida para a túa instancia de Polr.
-3. Garda os cambios.
 
-## Uso
-- Fai **click dereito** sobre calquera ligazón:
-  - **Generate private short URL** → crea ligazón oculta (secret).
-  - **Generate public short URL** → crea ligazón pública.
-  - As variantes **with custom ending** preguntarán polo *ending* (se o proporcionas).
-- Ao xerar a curta, a extensión intenta **copiala ao portapapeis** e amosa unha alerta coa URL.
+# i.gal
 
-## Permisos e privacidade
-- **contextMenus**: para engadir as opcións do menú contextual.
-- **storage**: gardar `polrurl` e `polrapikey` nas opcións.
-- **notifications**: mensaxes en caso de erro ou *fallback*.
-- **clipboardWrite**: copiar a URL curta.
-- **scripting** e **host_permissions (`<all_urls>`)**: executar un *prompt* mínimo na pestana activa para o *custom ending* e permitir as chamadas á API de Polr.
+- Empregar branch *i.gal*
 
-## Coñecidos / Limitacións
-- Algúns sitios poden bloquear o acceso ao portapapeis; a extensión fai *fallback* pero podería requirirse interacción do usuario.
-- O *service worker* non pode abrir *alerts*. Para iso envíase unha mensaxe ao *content script* que mostra a alerta na páxina.
-- Se a túa instancia de Polr devolve formatos distintos, a extensión tenta extraer `shortlink`, `result` ou `short_url` do JSON; se non, usa o texto cru.
+- Amosa unha fiestra de alerta coa url xerada e tamén a copia no *portapapeis*
 
-## Licenza
-Respecta a licenza orixinal do proxecto e a da túa instancia de Polr.
+- Permite crear URL personalizada, se disponhemos dunha *API Key*
+
+## Capturas
+
+- Uso:
+
+![](img/captura1.png)
+
+
+- Alert coa url xerada:
+
+![](img/captura2.png)
+
+
+- Configuración:
+
+![](img/captura3.png)
+
+## v1.0.1
+- Engadido soporte para **popup**: agora podes acurtar a **URL da pestana activa** desde o menú do icono da extensión.
+- Comunicación popup ⇄ service worker vía `chrome.runtime.sendMessage`.
+- Envío do resultado á pestana activa con `chrome.tabs.sendMessage` (e *fallback* a notificación).
+- Engadido permiso `"tabs"` para ler a URL da pestana activa (requirido polo popup).
+
+## v1.0.2
+- Subida de versión. Engadida opción **Enable debug logs** nas opcións da extensión. Cando está activa, verás logs no *Service Worker* (chrome://extensions → Inspect) e no *content script* (Consola da páxina).
