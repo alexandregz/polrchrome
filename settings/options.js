@@ -1,32 +1,26 @@
-
 function saveOptions(e) {
   e.preventDefault();
-  if (document.querySelector("#polrurl") && document.querySelector("#apikey")) {
-    const polrurl = document.querySelector("#polrurl").value;
-    const polrapikey = document.querySelector("#apikey").value;
-    const polrdebug = document.querySelector("#polrdebug") ? document.querySelector("#polrdebug").checked : false;
-    chrome.storage.sync.set({
-      polrurl: polrurl,
-      polrapikey: polrapikey,
-      polrdebug: polrdebug
-    });
-  }
+  if (document.querySelector("#polrurl").value.endsWith("/")) {
+    document.querySelector("#polrurl").value=document.querySelector("#polrurl").value.slice(0, -1)
+  };
+  chrome.storage.sync.set({
+    polrurl: document.querySelector("#polrurl").value,
+    polrapikey:  document.querySelector("#apikey").value
+  });
+  document.querySelector('#saved').style.display = "inline";
 }
 
 function restoreOptions() {
   function setCurrentSettings(result) {
     document.querySelector("#polrurl").value = result.polrurl || "";
     document.querySelector("#apikey").value = result.polrapikey || "";
-    if (document.querySelector("#polrdebug")) {
-      document.querySelector("#polrdebug").checked = !!result.polrdebug;
-    }
   }
 
   function onError(error) {
     console.log(`Error: ${error}`);
   }
 
-  chrome.storage.sync.get(["polrurl","polrapikey","polrdebug"], setCurrentSettings);
+  chrome.storage.sync.get(["polrurl","polrapikey"], setCurrentSettings);
 }
 
 document.addEventListener("DOMContentLoaded", restoreOptions);

@@ -1,25 +1,10 @@
 
-let __POLR_DEBUG__ = false;
-try {
-  chrome.storage.sync.get({ polrdebug: false }, ({ polrdebug }) => { __POLR_DEBUG__ = !!polrdebug; });
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'sync' && changes.polrdebug) __POLR_DEBUG__ = !!changes.polrdebug.newValue;
-  });
-} catch {}
-function clog(){ if (__POLR_DEBUG__) try { console.log.apply(console, ["[polrchrome]"].concat(Array.from(arguments))); } catch(e){} }
-clog("content script loaded");
-
-
-/* gated logs */
 try {
   var bgscript = chrome.runtime.connect();
-  bgscript.onMessage.addListener(handleShortURL);
-} catch (e) {
-  clog("connect failed", e);
-}
+  bgscript.onMessage.addListener(handle);
+} catch (e) {}
 
-function handleShortURL(m) {
-  clog("received shortURL:", m);
+function handle(m) {
   (async () => {
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -35,15 +20,11 @@ function handleShortURL(m) {
       }
       alert("URL xerada: " + m.shortURL);
     } catch (e) {
-      clog("clipboard error", e);
       alert("URL xerada (fallou copiar automáticamente): " + m.shortURL);
     }
   })();
 }
 
-// Also listen to direct messages
-chrome.runtime.onMessage.addListener((m, sender, sendResponse) => {
-  if (m && m.shortURL) {
-    handleShortURL(m);
-  }
+chrome.runtime.onMessage.addListener((m) => {
+  if (m && m.shortURL) handle(m);
 });

@@ -1,28 +1,7 @@
+// Service worker (MV3) for polrchrome with robust Polr API autodetect
+function log(){ try { console.log.apply(console, ["[polrchrome]"].concat(Array.from(arguments))); } catch(e){} }
 
-// Service worker (MV3) for polrchrome
-
-// === Debug flag (from options) ===
-let DEBUG = false;
-function setDebugFromStorage() {
-  try {
-    chrome.storage.sync.get({ polrdebug: false }, ({ polrdebug }) => {
-      DEBUG = !!polrdebug;
-    });
-  } catch (_) {}
-}
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'sync' && changes.polrdebug) {
-    DEBUG = !!changes.polrdebug.newValue;
-  }
-});
-setDebugFromStorage();
-
-function log(...args){ if (DEBUG) try{ log("[polrchrome]", ...args); }catch(_){} }
-
-
-// Create context menus reliably
 function registerMenus() {
-  log("registerMenus");
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({ id: "shortenpriv", title: "Generate private short URL", contexts: ["link"] });
     chrome.contextMenus.create({ id: "shortenpub", title: "Generate public short URL", contexts: ["link"] });
@@ -34,7 +13,6 @@ chrome.runtime.onInstalled.addListener(registerMenus);
 chrome.runtime.onStartup.addListener(registerMenus);
 registerMenus();
 
-// Send short URL feedback to a specific tab if known, else try best-effort
 async function deliverShortURL(shortURL, tabId) {
   log("deliverShortURL", shortURL, tabId);
   if (tabId) {
@@ -45,7 +23,6 @@ async function deliverShortURL(shortURL, tabId) {
       log("tabs.sendMessage failed; falling back to notification", e);
     }
   }
-  // Fallback notification so the user sees something
   chrome.notifications.create({
     type: "basic",
     iconUrl: "icons/icon-32.png",
@@ -54,11 +31,46 @@ async function deliverShortURL(shortURL, tabId) {
   });
 }
 
-// Core: call Polr API
+function computeApiBase(polrurl) {
+  let base = (polrurl || "").replace(/\/+$/,"");
+  if (/\/api(\/|$)/i.test(base)) {
+    return base;
+  }
+  return base + "/api";
+}
+
+async function callPolr(apiBase, params) {
+  const qs = params.toString();
+  const attempts = [
+    { url: apiBase + "?" + qs, opts: { method: "GET" }, label: "GET /api?..." },
+    { url: apiBase.replace(/\/$/,"") + "/v2/action/shorten", opts: { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: qs }, label: "POST /api/v2/action/shorten" },
+    { url: apiBase.replace(/\/$/,"") + "/v2/action/shorten?" + qs, opts: { method: "GET" }, label: "GET /api/v2/action/shorten?..." }
+  ];
+
+  for (let i=0; i<attempts.length; i++) {
+    const a = attempts[i];
+    try {
+      log("attempt", i+1, a.label, a.url);
+      const resp = await fetch(a.url, a.opts);
+      const text = await resp.text();
+      log("attempt", i+1, "status", resp.status, "body preview:", text.slice(0, 200));
+      if (!resp.ok) continue;
+      let json = null; try { json = JSON.parse(text); } catch {}
+      const shortURL = (json && (json.shortlink || json.result || json.short_url)) ?
+                        (json.shortlink || json.result || json.short_url) :
+                        (/^https?:\/\//i.test(text.trim()) ? text.trim() : null);
+      if (shortURL) return shortURL;
+    } catch (e) {
+      log("attempt", i+1, "error", e);
+    }
+  }
+  throw new Error("All Polr API attempts failed (check URL/API path & version).");
+}
+
 function shortenURL({ isPublic, urlToShorten, custom_ending, tabId }) {
   log("shortenURL", { isPublic, urlToShorten, custom_ending, tabId });
   function setCurrentSettings(result) {
-    const polrurl = (result.polrurl || "").replace(/\/+$/, "");
+    const polrurl = (result.polrurl || "").replace(/\/+$/,"");
     const apikey = result.polrapikey || "";
     if (!polrurl || !apikey) {
       chrome.notifications.create({
@@ -79,19 +91,9 @@ function shortenURL({ isPublic, urlToShorten, custom_ending, tabId }) {
     if (custom_ending) params.set("custom_ending", custom_ending);
     params.set("is_secret", (!isPublic).toString());
 
-    const apiUrl = polrurl + "/api?" + params.toString();
-    log("fetch", apiUrl);
-
-    fetch(apiUrl)
-      .then(async (resp) => {
-        const text = await resp.text();
-        log("response", resp.status, text);
-        let json = null; try { json = JSON.parse(text); } catch {}
-        if (!resp.ok) throw new Error("HTTP " + resp.status + " " + text);
-        const shortURL = (json && (json.shortlink || json.result || json.short_url)) ?
-                         (json.shortlink || json.result || json.short_url) : text.trim();
-        deliverShortURL(shortURL, tabId);
-      })
+    const apiBase = computeApiBase(polrurl);
+    callPolr(apiBase, params)
+      .then((shortURL) => deliverShortURL(shortURL, tabId))
       .catch((err) => {
         console.error("[polrchrome] fetch error", err);
         chrome.notifications.create({
@@ -105,7 +107,7 @@ function shortenURL({ isPublic, urlToShorten, custom_ending, tabId }) {
   chrome.storage.sync.get(["polrurl","polrapikey"], setCurrentSettings);
 }
 
-// Context menu flow (right-click on link)
+// Context menu flow
 async function promptInPage(tabId, message) {
   const [{ result }] = await chrome.scripting.executeScript({
     target: { tabId },
@@ -115,7 +117,6 @@ async function promptInPage(tabId, message) {
   return result;
 }
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
-  log("contextMenus.onClicked", info);
   if (!info.linkUrl) return;
   switch (info.menuItemId) {
     case "shortenpriv":
@@ -137,10 +138,9 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   }
 });
 
-// POPUP flow (message from popup)
+// Popup flow
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg && msg.type === "shorten-from-popup") {
-    log("onMessage shorten-from-popup", msg);
     shortenURL({ isPublic: msg.isPublic, urlToShorten: msg.url, custom_ending: msg.custom_ending, tabId: msg.tabId });
     sendResponse({ ok: true });
     return true;

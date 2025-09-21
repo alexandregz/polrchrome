@@ -32,11 +32,6 @@ For the Firefox extension please visit: https://github.com/hukoeth/polrff.git
 
 ![](img/captura3.png)
 
-## v1.0.1
-- Engadido soporte para **popup**: agora podes acurtar a **URL da pestana activa** desde o menú do icono da extensión.
-- Comunicación popup ⇄ service worker vía `chrome.runtime.sendMessage`.
-- Envío do resultado á pestana activa con `chrome.tabs.sendMessage` (e *fallback* a notificación).
-- Engadido permiso `"tabs"` para ler a URL da pestana activa (requirido polo popup).
-
-## v1.0.2
-- Subida de versión. Engadida opción **Enable debug logs** nas opcións da extensión. Cando está activa, verás logs no *Service Worker* (chrome://extensions → Inspect) e no *content script* (Consola da páxina).
+## v1.0.4
+- Evita o 404 probando automaticamente **/api?** e **/api/v2/action/shorten** (GET/POST).
+- Se en Options introduces a URL xa con `/api` ou `/api/v2`, úsase tal cal (non se duplica `/api`).
